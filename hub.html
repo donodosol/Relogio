@@ -105,7 +105,7 @@
 <div class="duo"><button id="later">Adiar 10 min</button><button class="go" id="done">Concluir</button></div>
 </article></section>
 <button id="alBtn" aria-label="Despertador"><span>⏰</span><span id="alInfo"></span></button>
-<div id="panel" hidden><div id="pin">
+<div id="panel" hidden><div id="pin"><button style="color:#a6e8d7" id="checkSound">Ativar e testar som</button>
   <div class="big" style="font-size:24px;font-weight:700">Despertador</div>
   <div class="row" style="align-items:flex-end">
     <div><div id="lb1" style="color:#8b95a1;font-size:15px;margin-bottom:6px">Ligar às</div><input type="time" id="alTime" value="07:00"></div>
@@ -142,7 +142,7 @@
 </div></div>
 <div id="ring" hidden>
   <div class="big">⏰ Despertador</div>
-  <div id="ringRadio" style="font-size:22px;color:#8b95a1">📻 FIP</div>
+  <button id="recoverSound">Tocar bipe agora</button><div id="ringRadio" style="font-size:22px;color:#8b95a1">📻 FIP</div>
   <div class="row" style="display:flex;gap:14px"><button class="main" id="alStop">Parar</button><button id="alSnooze">Soneca 9 min</button></div>
 </div>
 
@@ -2579,7 +2579,7 @@ var NOMES = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"], ORDEM = [1,2,3,4,5,6,0
 var sonecaHora = "", desbloqueado = false, tocando = false;
 var audio = new Audio(), ctx = null, beepTimer = null;
 audio.preload = "none";
-audio.onerror = function(){ if (tocando && !beepTimer) tentarRadio(urlIdx + 1); };
+const tom="data:audio/wav;base64,UklGRgQvAABXQVZFZm10IBAAAAABAAEAgD4AAIA+AAABAAgAZGF0YeAuAACAgICBgoODg4KBf316eHd2d3h7foKGio2Ojo2JhX95c29ramtvdHuDi5KXmpqYkouBeG5mYV5fZGx2gY2YoKWnpJ2ThnhrX1dTU1hib36NnKiws7ConIx7alpOSEdMVmZ4jJ6uub69taeVgGtXRz06PkpbcIeessHKycKznodvWEY5NThCU2mBma6/yMrEt6SOdV5KPDU2Pk5jepKpu8bKx7yqlHxkTz82NTtJXHOMo7bEysm/sJuDa1VDODU5RVdthZ2xwcnKw7WhiXFaRzo1N0FRZn6WrL3IysW5p5B4YEw9NjU9TGB4kKa5xcrIvayXf2dRQTc1OkdacYmgtMPKycGynYVtV0U5NThDVGqCmq+/ycrEtqOMdF1JPDU2P09kfJSqu8fKxrupk3pjTj82NTxKXnWNpLfEysi/rpmBaVNCODU5Rlhuh56ywcnKwrOfiHBZRjo1N0FSaICYrb7IysW4pY92X0s9NTY+TWF5kai6xsrHvKuVfWVQQDc1O0hbcouitcPKycCwnIRsVkQ4NThEVmyEnLDAycrDtaKLcltIOzU3QFBlfZWrvMfKxrqokXlhTT42NT1LX3aPpbjFysi+rZiAaFJBNzU6RllwiJ+zwsrJwbKeh25YRjk1OEJTaYGZrr/IysS3pI11Xko8NTY/TmN6k6m7xsrHu6qUfGRPPzY1PElddIyjtsTKyb+vmoJqVEM4NTlFV22FnbLBycrDtKCJcVpHOjU3QVFnf5esvcjKxbmmkHhgTD01Nj1MYHiQp7nFysi9rJZ+ZlFBNzU6R1pxiaG1w8rJwbGdhW1XRTk1OENVa4ObsL/JysS2o4xzXEk7NTY/T2R8lKq8x8rGu6mSemNOPjY1PEpedY6kt8TKyL+umYFpU0I4NTlGWG+HnrPCycrCs5+Ib1lGOjU3QlJogJitvsjKxbiljnZfSz01Nj5NYnmSqLrGyse8q5V9ZVBANzU7SFxzi6K2w8rJwLCbhGtVRDg1OURWbIScscDJysO1oopyW0g7NTdAUGZ9lqu9x8rGuqeReWFNPjY1PUtfd4+muMXKyL6tmIBnUkE3NTpHWXCIoLTCysnBsp6GblhFOTU4QlRpgpmvv8jKxLekjXVdSjw1Nj9OY3uTqbvGyse7qpR7ZE8/NjU8SV10jKO3xMrIv6+agmpUQzg1OUVXbYadssHJysK0oIlxWkc6NTdBUmd/l629yMrFuaaQd2BMPTU2PUxheJCnucbKx72sln5mUUA3NTtIW3GKobXDysnBsZyFbVZEOTU4Q1Vrg5uwwMnKxLajjHNcSTs1NkBPZHyUqrzHysa6qJJ6Yk4+NjU8Sl52jqW4xcrIvq6ZgWlTQjc1OkZYb4efs8LJysKzn4dvWUY6NTdCU2iAmK6+yMrFuKWOdl9LPDU2Pk1iepKousbKx7yrlX1lUEA2NTtJXHOLorbDysnAsJuDa1VEODU5RFZshZyxwMnKw7WhinJbSDs1N0BRZn6WrL3Hysa5p5F4YU0+NjU9TGB3j6a5xcrIvq2Xf2dSQTc1OkdacImgtMLKycGynoZuV0U5NThDVGqCmq+/yMrEt6SNdF1KPDU2P09je5Opu8fLx7upk3tjTz82NTxKXXSNpLfEysi/r5qCalRDODU5RVduhp6ywcnKwrSgiXBaRzo1N0FSZ3+Xrb7IysW5po93YEw9NTY+TWF4kae5xsrHvayWfmZRQDc1O0hbcoqhtcPKycCxnIVsVkQ5NThEVWuDm7DAycrDtqKLc1xJOzU2QFBlfZWrvMfKxrqoknpiTT42NTxLX3aOpbjFysi+rpiAaFNCNzU6Rllvh5+zwsrJwrOfh29YRjo1N0JTaYGZrr7IysW4pY52Xko8NTY+TmJ6kqi6xsrHvKqUfGRPQDY1O0lcc4yjtsTKycCwm4NrVUM4NTlEVm2FnLHBycrDtaGKcVtIOzU3QFFmfpasvcfKxrmnkHhhTD02NT1MYHeQprnFysi9rZd/Z1JBNzU6R1pxiaC0wsrJwbKdhm1XRTk1OENUaoKar7/IysS3o4x0XUk8NTY/T2R7lKq7x8rGu6mTe2NOPzY1PEpddY2kt8TKyL+vmYJpVEI4NTlFWG6GnrLBycrCtKCIcFlHOjU3QVJnf5itvsjKxbimj3dfSz01Nj5NYXmRp7rGyse9q5Z9ZlBANzU7SFtyiqK1w8rJwLGchGxWRDk1OERVa4SbsMDJysO2ootzXEg7NTdAUGV9lau8x8rGuqiSeWJNPjY1PUtfdo6luMXKyL6tmIBoUkI3NTpGWW+In7PCysnCs56Hb1hGOTU4QlNpgZmuv8jKxLekjnVeSjw1Nj5OY3qSqbvGyse8qpR8ZE8/NjU7SVxzjKO2xMrJv7Cbg2tVQzg1OUVXbYWdscHJysO1oYlxWkc6NTdBUWZ+lqy9yMrFuaeQeGBMPTY1PUxgeJCmucXKyL2sl39nUUE3NTpHWnGJoLTDysnBsp2FbVdFOTU4Q1Rqgpqvv8nKxLajjHRdSTw1Nj9PZHyUqrvHysa7qZN6Y04/NjU8Sl51jaS3xMrIv66ZgWlTQjg1OUZYboeessHJysKzn4hwWUY6NTdBUmiAmK2+yMrFuKWPdl9LPTU2Pk1heZGousbKx7yrlX1lUEA3NTtIW3KLorXDysnAsJyEbFZEODU4RFZshJywwMnKw7Wii3JbSDs1N0BQZX2Vq7zHysa6qJF5YU0+NjU9S192j6W4xcrIvq2YgGhSQTc1OkZZcIifs8LKycGynoduWEY5NThCU2mBma6/yMrEt6SNdV5KPDU2P05jepOpu8bKx7uqlHxkTz82NTxJXXSMo7bEysm/r5qCalRDODU5RVdthZ2ywcnKw7SgiXFaRzo1N0FRZ3+XrL3IysW5ppB4YEw9NTY9TGB4kKe5xcrIvayWfmZRQTc1OkdacYmhtcPKycGxnYVtV0U5NThDVWuDm7C/ycrEtqOMc1xJOzU2P09kfJSqvMfKxrupknpjTj42NTxKXnWOpLfEysi/rpmBaVNCODU5Rlhvh56zwsnKwrOfiG9ZRjo1N0JSaICYrb7IysW4pY52X0s9NTY+TWJ5kqi6xsrHvKuVfWVQQDc1O0hcc4uitsPKycCwm4RrVUQ4NTlEVmyEnLHAycrDtaKKcltIOzU3QFBmfZarvcfKxrqnkXlhTT42NT1LX3ePprjFysi+rZiAZ1JBNzU6R1lwiKC0wsrJwbKehm5YRTk1OEJUaYKZr7/IysS3pI11XUo8NTY/TmN7k6m7xsrHu6qUe2RPPzY1PElddIyjt8TKyL+vmoJqVEM4NTlFV22GnbLBycrCtKCJcVpHOjU3QVJnf5etvcjKxbmmkHdgTD01Nj1MYXiQp7nGyse9rJZ+ZlFANzU7SFtxiqG1w8rJwbGchW1WRDk1OENVa4ObsMDJysS2o4xzXEk7NTZAT2R8lKq8x8rGuqiSemJOPjY1PEpedo6luMXKyL6umYFpU0I3NTpGWG+Hn7PCycrCs5+Hb1lGOjU3QlNogJiuvsjKxbiljnZfSzw1Nj5NYnqSqLrGyse8q5V9ZVBANjU7SVxzi6K2w8rJwLCbg2tVRDg1OURWbIWcscDJysO1oYpyW0g7NTdAUWZ+lqy9x8rGuaeReGFNPjY1PUxgd4+mucXKyL6tl39nUkE3NTpHWnCJoLTCysnBsp6GbldFOTU4Q1Rqgpqvv8jKxLekjXRdSjw1Nj9PY3uTqbvHy8e7qZN7Y08/NjU8Sl10jaS3xMrIv6+agmpUQzg1OUVXboaessHJysK0oIlwWkc6NTdBUmd/l62+yMrFuaaPd2BMPTU2Pk1heJGnucbKx72sln5mUUA3NTtIW3KKobXDysnAsZyFbFZEOTU4RFVrg5uwwMnKw7aii3NcSTs1NkBQZX2Vq7zHysa6qJJ6Yk0+NjU8S192jqW4xcrIvq6YgGhTQjc1OkZZb4efs8LKycKzn4dvWEY6NTdCU2mBma6+yMrFuKWOdl5KPDU2Pk5iepKousbKx7yqlHxkT0A2NTtJXHOMo7bEysnAsJuDa1VDODU5RFZthZyxwcnKw7WhinFbSDs1N0BRZn6WrL3Hysa5p5B4YUw9NjU9TGB3kKa5xcrIva2Xf2dSQTc1OkdacYmgtMLKycGynYZtV0U5NThDVGqCmq+/yMrEt6OMdF1JPDU2P09ke5Squ8fKxrupk3tjTj82NTxKXXWNpLfEysi/r5mCaVRCODU5RVhuhp6ywcnKwrSgiHBZRzo1N0FSZ3+Yrb7IysW4po93X0s9NTY+TWF5kae6xsrHvauWfWZQQDc1O0hbcoqitcPKycCxnIRsVkQ5NThEVWuEm7DAycrDtqKLc1xIOzU3QFBlfZWrvMfKxrqoknliTT42NT1LX3aOpbjFysi+rZiAaFJCNzU6RllviJ+zwsrJwrOeh29YRjk1OEJTaYGZrr/IysS3pI51Xko8NTY+TmN6kqm7xsrHvKqUfGRPPzY1O0lcc4yjtsTKyb+wm4NrVUM4NTlFV22FnbHBycrDtaGJcVpHOjU3QVFmfpasvcjKxbmnkHhgTD02NT1MYHiQprnFysi9rJd/Z1FBNzU6R1pxiaC0w8rJwbKdhW1XRTk1OENUaoKar7/JysS2o4x0XUk8NTY/T2R8lKq7x8rGu6mTemNOPzY1PEpedY2kt8TKyL+umYFpU0I4NTlGWG6HnrLBycrCs5+IcFlGOjU3QVJogJitvsjKxbilj3ZfSz01Nj5NYXmRqLrGyse8q5V9ZVBANzU7SFtyi6K1w8rJwLCchGxWRDg1OERWbIScsMDJysO1ootyW0g7NTdAUGV9lau8x8rGuqiReWFNPjY1PUtfdo+luMXKyL6tmIBoUkE3NTpGWXCIn7PCysnBsp6HblhGOTU4QlNpgZmuv8jKxLekjXVeSjw1Nj9OY3qTqbvGyse7qpR8ZE8/NjU8SV10jKO2xMrJv6+agmpUQzg1OUVXbYWdssHJysO0oIlxWkc6NTdBUWd/l6y9yMrFuaaQeGBMPTU2PUxgeJCnucXKyL2sln5mUUE3NTpHWnGJobXDysnBsZ2FbVdFOTU4Q1Vrg5uwv8nKxLajjHNcSTs1Nj9PZHyUqrzHysa7qZJ6Y04+NjU8Sl51jqS3xMrIv66ZgWlTQjg1OUZYb4ees8LJysGynodwW0o+Oj1HV2uAlae1vb65rp6MeGZWTEdITlpqe4ycqLCzsKicjX5vYlhTU1dfa3iGk52kp6WgmI2BdmxkX15hZm54gYuSmJqal5KLg3t0b2tqa29zeX+FiY2Ojo2KhoJ+e3h3dnd4en1/gYKDg4OCgYCAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIA=";
 
 function guardar(){ try { localStorage.setItem("alarme2", JSON.stringify({ hora:alarme.hora, fim:alarme.fim, ativo:alarme.ativo, dias:alarme.dias, radio:alarme.radio })); } catch(e){} }
 function carregar(){ try { var s = JSON.parse(localStorage.getItem("alarme2") || "null");
@@ -2588,42 +2588,100 @@ function carregar(){ try { var s = JSON.parse(localStorage.getItem("alarme2") ||
     if (s.radio >= 0 && s.radio < RADIOS.length) alarme.radio = s.radio; } } catch(e){} }
 function textoAlarme(){ return (alarme.ativo && alarme.hora) ? alarme.hora + (alarme.fim ? "–" + alarme.fim : "") + (desbloqueado ? "" : " 🔇") : ""; }
 
-function desbloquear(){if(desbloqueado&&ctx&&ctx.state==="running")return;
-  if (tocando) return;
-  try { audio.src = SILENCIO; audio.play().then(function(){ desbloqueado = true; tick(); }).catch(function(){}); } catch(e){}
-  try { var AC = window.AudioContext || window.webkitAudioContext;
-    if (!ctx && AC) ctx = new AC(); if (ctx && ctx.resume) ctx.resume(); } catch(e){}
+
+let generation=0,audioAttempt=0,watch,backup=false;
+function resumeContext(){
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!ctx&&AC)ctx=new AC();
+  if(ctx&&ctx.state!=='running')ctx.resume().catch(()=>{});
+ }catch(e){}
 }
+function desbloquear(test){
+ if(tocando||(!test&&desbloqueado))return;
+ resumeContext();
+ const n=++audioAttempt;
+ audio.loop=false;
+ audio.src=test?tom:SILENCIO;
+ function result(ok){
+  if(n!==audioAttempt||tocando)return;
+  desbloqueado=ok;
+  $('checkSound').textContent=!ok?'Som bloqueado · tocar para tentar':test?'Ouviu o bipe? Testar de novo':'Testar som';
+  tick();
+ }
+ audio.play().then(()=>result(true),()=>result(false));
+}
+$('checkSound').onclick=()=>desbloquear(true);
+
 function beep(){ if (!ctx) return; var o = ctx.createOscillator(), g = ctx.createGain();
   o.frequency.value = 880; g.gain.value = 0.4; o.connect(g); g.connect(ctx.destination);
   o.start(); o.stop(ctx.currentTime + 0.3); }
 function iniciarBeep(){ if (beepTimer) return; beep(); beepTimer = setInterval(beep, 800); }
 function pararBeep(){ if (beepTimer) { clearInterval(beepTimer); beepTimer = null; } }
 
-function tentarRadio(i){
-  if (!tocando) return;
-  if (i >= urlsAtuais.length) { iniciarBeep(); return; }
-  urlIdx = i; audio.src = urlsAtuais[i];
-  var pr = audio.play();
-  if (pr && pr.catch) pr.catch(function(){ if (urlIdx === i) tentarRadio(i + 1); });
+
+function reserva(){
+ if(!tocando)return;
+ backup=true;
+ clearInterval(watch);
+ const n=++audioAttempt;
+ audio.onerror=null;
+ audio.loop=true;
+ audio.src=tom;
+ $('ringRadio').textContent='Bipe local';
+ function blocked(){
+  if(!tocando||n!==audioAttempt)return;
+  desbloqueado=false;
+  $('ringRadio').textContent='Toque para liberar o som';
+  iniciarBeep();
+ }
+ audio.onerror=blocked;
+ audio.play().then(()=>{if(n===audioAttempt){desbloqueado=true;pararBeep()}},blocked);
 }
-function iniciarRadio(){
-  var r = RADIOS[(activeExtra||alarme).radio] || RADIOS[0];
-  $("ringRadio").textContent = "📻 " + r.nome;
-  if (r.urls) { urlsAtuais = r.urls; tentarRadio(0); return; }
-  fetch("https://de1.api.radio-browser.info/json/url/" + r.uuid)
-    .then(function(x){ return x.json(); })
-    .then(function(j){ var u = (j && j.url) || "";
-      if (u.indexOf("http:") === 0) u = "https:" + u.slice(5);
-      urlsAtuais = u ? [u] : []; tentarRadio(0); })
-    .catch(function(){ urlsAtuais = []; tentarRadio(0); });
+$('recoverSound').onclick=()=>{resumeContext();reserva()};
+function tentarRadio(i){
+ if(!tocando||backup)return;
+ if(i>=urlsAtuais.length){reserva();return}
+ const n=++audioAttempt;
+ audio.loop=false;
+ audio.src=urlsAtuais[i];
+ function next(){
+  if(n===audioAttempt&&tocando&&!backup)tentarRadio(i+1);
+ }
+ audio.onerror=()=>{if(audio.error)next()};
+ audio.play().then(()=>{if(n===audioAttempt)desbloqueado=true},next);
 }
 function tocar(){
-  tocando = true; $("ring").hidden = false; $("panel").hidden = true; $("app").className = "";
-  iniciarRadio();
-  setTimeout(function(){ if (tocando && (audio.paused || audio.currentTime < 1)) iniciarBeep(); }, 10000);
+ if(tocando)return;
+ const id=++generation;
+ ++audioAttempt;
+ tocando=true;backup=false;
+ $('ring').hidden=false;$('panel').hidden=true;$('app').className='';
+ const r=RADIOS[(activeExtra||alarme).radio]||RADIOS[0];
+ $('ringRadio').textContent='Carregando '+r.nome+'…';
+ resumeContext();
+ iniciarBeep();
+ let last=0,idle=0;
+ watch=setInterval(()=>{
+  if(!tocando||id!==generation||backup)return;
+  if(!audio.paused&&audio.readyState>=2&&audio.currentTime>last){
+   pararBeep();idle=0;
+   $('ringRadio').textContent='📻 '+r.nome;
+  }else if(++idle>=6)reserva();
+  last=audio.currentTime;
+ },1000);
+ function start(urls){
+  if(id!==generation||!tocando||backup)return;
+  urlsAtuais=urls;tentarRadio(0);
+ }
+ if(r.urls)start(r.urls);
+ else fetch('https://de1.api.radio-browser.info/json/url/'+r.uuid)
+  .then(x=>x.json()).then(j=>start(j.url?[j.url.replace(/^http:/,'https:')]:[])).catch(()=>start([]));
 }
-function parar(){ activeExtra=null; tocando = false; pararBeep(); audio.pause(); audio.src = SILENCIO; $("ring").hidden = true; }
+function parar(){
+ ++generation;++audioAttempt;clearInterval(watch);activeExtra=null;tocando=false;pararBeep();
+ audio.onerror=null;audio.pause();audio.loop=false;audio.src=SILENCIO;$('ring').hidden=true;
+}
 function soneca(){ var prev=activeExtra;parar();activeExtra=prev; var d = new Date(Date.now() + SONECA_MIN * 60000);
   sonecaHora = pad(d.getHours()) + ":" + pad(d.getMinutes()); }
 function verificarAlarme(d){
@@ -2658,10 +2716,10 @@ $("alOn").onclick = function(){
 };
 $("alTime").onchange = function(){ if (alarme.ativo && this.value) { alarme.hora = this.value; guardar(); painel(); tick(); } };
 $("alFim").onchange = function(){ if (alarme.ativo) { alarme.fim = this.value || ""; guardar(); painel(); tick(); } };
-$("alTest").onclick = function(){ desbloquear(); sonecaHora = ""; setTimeout(tocar, 50); };
+$("alTest").onclick = function(){ tocar(); };
 $("alStop").onclick = parar;
 $("alSnooze").onclick = soneca;
-document.addEventListener("touchend", function(){if(!remote)desbloquear()});
+document.addEventListener("touchend", function(event){if(!remote&&event.target.id!=="checkSound")desbloquear()});
 RADIOS.forEach(function(r, i){ var o = document.createElement("option"); o.value = i; o.textContent = r.nome; $("alRadio").appendChild(o); });
 $("alRadio").onchange = function(){ alarme.radio = parseInt(this.value, 10) || 0; guardar(); };
 ORDEM.forEach(function(i){
@@ -2965,7 +3023,7 @@ function render(m){
  $('once').textContent=x?'Substituir por amanhã':'Adicionar só amanhã';
  $('savedExtra').textContent=x?'Único · '+x.date.split('-').reverse().join('/')+' às '+x.hora+(x.fim?' até '+x.fim:'')+' · '+RADIOS[x.radio].nome:'Nenhum alarme único';
  $('weeklyLabel').textContent='Semanal · '+(a.ativo?a.hora+' · '+RADIOS[a.radio].nome:'desligado');
- $('status').textContent=[(m.ack?'Confirmado pelo relógio':'Conectado')+(ring?' · tocando':''),uncertain,!sound?'Toque na tela do relógio para liberar o áudio.':''].filter(Boolean).join('\n')
+ $('status').textContent=[(m.ack?'Confirmado pelo relógio':'Conectado')+(ring?' · tocando':''),uncertain,!sound?'No relógio, toque em ⏰ e teste o som.':''].filter(Boolean).join('\n')
 }
 function command(op){
  if(!ready||busy||sending)return;
