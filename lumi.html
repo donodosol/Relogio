@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101416">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob: mediastream:; connect-src 'none'">
+<title>Lumi · Movimento</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#f4f3ed;background:#101416;font:15px -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+main{max-width:970px;margin:auto;padding:16px;padding-top:max(14px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+strong{font-size:16px;letter-spacing:4px}strong:before{content:'◉';color:#88ead0;margin-right:6px}
+small,footer{font-size:12px;color:#acb9b8}#state{font-size:13px;color:#b8c5c6}.on #state{color:#8cead2}.on #state:before{content:'●  '}
+#face{text-align:center;transition:opacity .7s;padding:4vh 0}.dim #face{opacity:.32}
+#clock{font-size:min(27vw,29vh,180px);font-weight:600;letter-spacing:-.06em;line-height:1.13;font-variant-numeric:tabular-nums}
+#date{color:#b4c1c2;font-size:clamp(16px,3vw,24px)}#hello{color:#8cead2;font-size:18px;margin-top:8px}
+section{background:#1b2225;border:1px solid #2c3638;border-radius:20px;padding:16px;max-width:440px;margin:auto;width:100%}
+h1{font-size:19px;margin:0}p{color:#bcc8c9;line-height:1.4;margin:10px 0;font-size:14px}
+button,select{background:#303a3e;border:0;border-radius:12px;padding:12px;color:inherit;font:inherit;min-height:44px;cursor:pointer}
+select{font-size:16px;flex:1;min-width:0}#start{background:#93ebd3;color:#0b3027;font-weight:600;width:100%;margin-top:12px}.on #start{background:#ffcf93;color:#3b250c}
+#bar{height:6px;margin:12px 0;background:#384448;border-radius:6px;overflow:hidden}#level{height:100%;width:0;background:#89edd2}
+#range{width:48%;accent-color:#8cead2;height:32px}footer{margin-top:16px;line-height:1.45;flex-wrap:wrap}
+video{width:100%;max-height:160px;background:black;border-radius:12px;margin:8px auto;object-fit:contain}
+video.hide{position:fixed;left:1px;top:1px;width:2px;height:2px;opacity:.01;pointer-events:none}
+[hidden]{display:none!important}
+@media(min-aspect-ratio: 6/5){main{padding:10px 14px}article{display:grid;grid-template-columns:1fr 1.12fr;align-items:center;gap:12px;min-height:76vh}#clock{font-size:min(16vw,28vh)}section{padding:12px}footer{margin-top:4px}#face{padding:0}p{margin:6px 0}#start{margin-top:6px}#bar{margin:6px 0}video{max-height:95px}}
+</style>
+<main>
+<header><strong>LUMI</strong><span id="state" role="status">Câmera desligada</span></header>
+<article>
+<div id="face"><div id="date"></div><div id="clock"></div><div id="hello">Lisboa</div></div>
+<section>
+<div class="row"><h1>Movimento</h1><small>TESTE 01</small></div>
+<p id="info" role="status">Ative a câmera e passe a mão na frente dela. Após 15 s sem movimento, o relógio escurece.</p>
+<div class="row"><select id="lens" aria-label="Câmera"><option value="user">Frontal</option><option value="environment">Traseira</option></select><button id="preview" hidden>Ver imagem</button></div>
+<button id="start">Ativar câmera</button>
+<video class="hide" playsinline muted autoplay></video>
+<div id="bar"><div id="level"></div></div>
+<label class="row">Sensibilidade <input type="range" min="1" max="5" value="3" id="range"><output id="val">3/5</output></label>
+</section>
+</article>
+<footer><span>Processamento local · Sem gravação ou envio de imagens</span><span>Teste sem despertador</span></footer>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id),video=document.querySelector('video'),canvas=document.createElement('canvas');
+canvas.width=48;canvas.height=36;
+const ctx=canvas.getContext('2d',{willReadFrequently:true});
+const zone='Europe/Lisbon',fmt=new Intl.DateTimeFormat('pt-PT',{timeZone:zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}),day=new Intl.DateTimeFormat('pt-BR',{timeZone:zone,weekday:'long',day:'numeric',month:'short'});
+function clock(){let d=new Date();el('clock').textContent=fmt.format(d);el('date').textContent=day.format(d)}
+clock();setInterval(clock,1000);
+let stream=null,seq=0,timer,prev,last,warm,hits,pending=false,frameTime,stall;
+function show(on){video.classList.toggle('hide',!on);el('preview').textContent=on?'Ocultar':'Ver imagem'}
+el('preview').onclick=()=>show(video.classList.contains('hide'));
+el('range').oninput=()=>el('val').textContent=el('range').value+'/5';
+function stop(msg){
+ ++seq;clearInterval(timer);pending=false;
+ if(stream)stream.getTracks().forEach(t=>t.stop());
+ stream=null;video.srcObject=null;prev=null;ctx.clearRect(0,0,48,36);
+ document.body.className='';el('level').style.width='0';el('state').textContent='Câmera desligada';
+ el('hello').textContent='Lisboa';el('start').textContent='Ativar câmera';show(false);el('preview').hidden=true;
+ el('info').textContent=msg||'Sensor desligado. Toque em Ativar câmera para testar novamente.';
+}
+function sample(){
+ const now=performance.now();
+ if(video.readyState<2||video.currentTime===frameTime){if(now-stall>5000)stop('Imagem pausada. Volte ao Safari e ative novamente.');return}
+ stall=now;frameTime=video.currentTime;
+ ctx.drawImage(video,0,0,48,36);
+ const pixels=ctx.getImageData(0,0,48,36).data,n=pixels.length/4,a=new Float32Array(n);
+ let mean=0,delta=0,count=0;
+ for(let i=0;i<n;i++){let j=4*i;a[i]=(pixels[j]+2*pixels[j+1]+pixels[j+2])/4;mean+=a[i];if(prev)delta+=a[i]-prev[i]}
+ delta/=n;
+ if(prev)for(let i=0;i<n;i++)if(Math.abs(a[i]-prev[i]-delta)>22)count++;
+ prev=a;
+ const ratio=count/n,threshold=[0,.18,.10,.055,.03,.015][+el('range').value];
+ el('level').style.width=Math.min(100,ratio/threshold*65)+'%';
+ if(now<warm)return;
+ hits=ratio>=threshold?hits+1:0;
+ if(hits>=2)last=now;
+ let age=now-last; if(last<warm)age=Math.max(3001,age);
+ document.body.classList.toggle('dim',age>=15000);
+ let h=parseInt(el('clock').textContent,10);
+ el('hello').textContent=age<3000?(h<6||h>=18?'Boa noite!':h<12?'Bom dia!':'Boa tarde!'):'Lisboa';
+ el('info').textContent=age<3000?'Movimento detectado. O relógio está iluminado.':mean/n<16?'Pouca luz. A detecção pode falhar.':age>=15000?'Em repouso. Mova a mão para iluminar o relógio.':'Aguardando movimento. Repouso após 15 s.';
+}
+async function activate(){
+ const id=++seq;pending=true;el('start').textContent='Cancelar';el('info').textContent='Aguarde e permita o acesso à câmera.';
+ try{
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return stop('Abra a página por HTTPS no Safari e confira as permissões da câmera.');
+ const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{exact:el('lens').value},width:{ideal:320},height:{ideal:240},frameRate:{ideal:8}}});
+ if(id!==seq||document.hidden){s.getTracks().forEach(t=>t.stop());return}
+ stream=s;s.getVideoTracks()[0].onended=()=>{if(id===seq)stop('Câmera interrompida. Ative novamente.')};
+ video.muted=true;video.srcObject=s;video.style.transform=el('lens').value==='user'?'scaleX(-1)':'none';
+ await video.play();if(id!==seq)return;
+ pending=false;document.body.className='on';el('state').textContent='Câmera ligada';el('preview').hidden=false;
+ el('start').textContent='Desligar câmera';el('info').textContent='Ajustando o sensor…';
+ stall=performance.now();warm=stall+1600;last=stall;hits=0;frameTime=-1;
+ timer=setInterval(()=>{try{sample()}catch(e){stop('Erro ao ler a imagem. Tente novamente.')}},200);
+ }catch(e){if(id===seq)stop(e.name==='NotAllowedError'?'Acesso negado. Permita a câmera nos ajustes do site no Safari.':'Câmera indisponível. Feche outros apps de câmera ou escolha outra lente.')}
+}
+el('start').onclick=()=>stream||pending?stop():activate();
+el('lens').onchange=()=>{if(stream||pending){stop();activate()}};
+function leave(){if(stream||pending)stop('Teste pausado. Ative novamente para continuar.')}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)leave()});window.addEventListener('pagehide',leave);
+</script>
+</html>
