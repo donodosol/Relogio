@@ -146,18 +146,33 @@
   <div class="row" style="display:flex;gap:14px"><button class="main" id="alStop">Parar</button><button id="alSnooze">Soneca 9 min</button></div>
 </div>
 
-<section hidden id="control"><main>
+<style>
+#control .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#form input:not([type=checkbox]),#agenda input,#form select{min-width:0;max-width:100%;display:block;box-sizing:border-box;-webkit-appearance:none}
+#control main,#agenda main{min-width:0;overflow-wrap:anywhere}
+#control #days button{min-width:0}
+#control #once{background:#f2b84b;color:#141619;font-weight:650}
+#status{margin-bottom:6px}
+#savedExtra{color:#ffd27a;font-size:17px;font-weight:600;margin:12px 0}
+#control summary{padding:14px 0;color:#b5eee3;cursor:pointer}
+#control details{border-top:1px solid #35414b;margin:14px 0}
+#control h2{margin-top:20px;font-size:19px}
+#control #cancel{color:#ffb5a7}
+</style><section hidden id="control"><main>
 <header>RELÓGIO · CONTROLE REMOTO</header><h1>Despertador</h1>
 <div role="status" id="status">Conectando…</div>
-<button id="remoteAgenda">Lembretes e mensagens</button><fieldset disabled id="form">
+<div id="savedExtra"></div><button id="remoteAgenda">Lembretes e mensagens</button><fieldset disabled id="form">
+<h2>Programar para amanhã</h2>
+<div class="grid"><label>Ligar às<input type="time" id="extraFrom"></label><label>Desligar às<input type="time" id="extraUntil"></label></div>
+<label>Rádio<select id="extraStation"></select></label>
+<button id="once">Adicionar só amanhã</button>
+<button id="cancel" hidden>Cancelar alarme único</button>
+<details id="weekly"><summary id="weeklyLabel">Programação semanal</summary>
 <div class="grid"><label>Ligar às<input type="time" id="from"></label><label>Desligar às<input type="time" id="until"></label></div>
 <label>Rádio<select id="station"></select></label>
 <div id="days"></div>
 <label><input type="checkbox" id="enabled"> Alarme semanal ativo</label>
-<button id="save">Salvar no relógio</button>
-<button id="once">Adicionar só amanhã</button>
-<small>O extra de amanhã usa os horários e a rádio acima e mantém a programação semanal.</small>
-<button id="cancel" hidden>Cancelar alarme extra</button>
+<button id="save">Salvar programação semanal</button></details>
 <div class="grid"><button id="stop">Parar agora</button><button id="sleep">Soneca · 9 min</button></div>
 </fieldset>
 <small>Horário do aparelho que toca. Deixe o relógio aberto, com a tela ligada e o áudio liberado.</small>
@@ -2702,8 +2717,7 @@ function feedback(t){$('feedback').textContent=t}
 function dispatchNote(m){
  if(!remote){try{storeNotes(m);confirmed(m.op)}catch(e){feedback('Não foi possível salvar. Verifique a data e o espaço disponível.')}return}
  if(!ready||busy||sending){feedback('Aguarde a conexão com o relógio.');return}
- sending=true;feedback('Enviando…');channel(m).catch(lost);
- setTimeout(()=>{if(sending){sending=false;feedback('Sem confirmação. Reconecte e confira a agenda antes de repetir.')}},9000)
+ sending=true;feedback('Enviando…');submitRequest(m)
 }
 function confirmed(op){
  sending=false;feedback(remote?'Confirmado pelo relógio.':'Salvo no relógio.');
@@ -2711,7 +2725,7 @@ function confirmed(op){
 }
 function action(op,n){dispatchNote({op:'note-'+op,id:n.id,due:n.due})}
 function drawList(){
- const sig=JSON.stringify(notes);
+ const sig=JSON.stringify(notes)+notes.filter(n=>n.due<=Date.now()).length;
  if(lastList===sig)return;
  lastList=sig;
  const el=$('items');el.textContent='';
@@ -2746,7 +2760,7 @@ function refreshNotice(){
  if(ctx&&ctx.state==='running'&&$('app').className!=='night')beep()
 }
 function openAgenda(){
- $('agenda').hidden=false;lastList='';drawList();
+ $('agenda').hidden=false;lastList='';drawList();if(remote)lockActions();
  if(!$('when').value){
   let d=new Date(Date.now()+600000);
   $('when').value=dateKey(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())
@@ -2794,7 +2808,7 @@ function apply(m){
  painel();tick()
 }
 const enc=new TextEncoder();
-function secure(c,secret,client){
+function secure(c,secret,client,gen){
  const keyPromise=crypto.subtle.importKey('raw',enc.encode(secret.slice(32)),'AES-GCM',false,['encrypt','decrypt']);
  const id=token();let other='',out=0,last=0;
  async function send(data){
@@ -2805,9 +2819,10 @@ function secure(c,secret,client){
  }
  let queue=Promise.resolve();
  c.on('data',s=>{queue=queue.then(async()=>{
- if(secret!==cred||typeof s!=='string'||s.length>40000)throw Error();
+ if(gen!==round||secret!==cred||typeof s!=='string'||s.length>40000)throw Error();
  let bytes=Uint8Array.from(atob(s),x=>x.charCodeAt(0));
  let packet=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},await keyPromise,bytes.slice(12))));
+ if(gen!==round)return;
  if(packet.client===client||packet.seq<=last)return;
  if(!client&&!other&&packet.to===''&&packet.data.op==='hello'){other=packet.from;last=packet.seq;return send({op:'welcome'})}
  if(packet.to!==id||(other&&packet.from!==other))return;
@@ -2815,37 +2830,99 @@ function secure(c,secret,client){
  let m=packet.data;
  if(client){
  if(m.op==='welcome'){channel=send;return send({op:'status',init:true})}
- seen=Date.now();ready=true;render(m)
+ clearTimeout(watchdog);attempt=0;seen=Date.now();ready=true;render(m)
  }else{
  try{apply(m);await send({state:snapshot(),op:m.op,init:m.init,ack:m.op!=='status'})}
  catch(e){await send({error:true})}
  }
  }).catch(()=>c.close())});
- if(client)send({op:'hello'}).catch(lost);
+ if(client)send({op:'hello'}).catch(()=>{if(gen===round)lost()});
 }
-function link(c,client){
+function link(c,client,gen){
  let pair=cred;
- c.on('open',()=>secure(c,pair,client));
- c.on('error',()=>{if(client)lost()});
- c.on('close',()=>{if(client)lost()})
+ c.on('open',()=>{if(gen===round)secure(c,pair,client,gen)});
+ c.on('error',()=>{if(client&&gen===round)lost()});
+ c.on('close',()=>{if(client&&gen===round)lost()})
+}
+let retryTimer,watchdog,deadline,round=0,attempt=0,uncertain='',draft=false,weekDraft=false;
+function lockActions(){
+ if(!remote)return;
+ const blocked=!ready||busy||sending;
+ $('form').disabled=blocked;
+ for(const id of ['schedule','now'])$(id).disabled=blocked;
+ $('items').querySelectorAll('button').forEach(b=>b.disabled=blocked)
+}
+function disconnect(){
+ ++round;
+ clearTimeout(retryTimer);clearTimeout(watchdog);clearTimeout(deadline);
+ if(busy||sending)uncertain='Último envio sem confirmação. Confira antes de repetir.';
+ busy=sending=ready=false;channel=null;lockActions();
+ const stale=peer;peer=null;
+ if(stale&&!stale.destroyed)try{stale.destroy()}catch(e){}
 }
 function lost(){
- ready=false;feedback("Sem conexão com o relógio.");$('form').disabled=true;
- $('status').textContent=(busy?'Alteração sem confirmação. ':'')+'Sem conexão. Abra o relógio no outro iPhone e toque em Reconectar.'
+ if(!cred)return;
+ disconnect();
+ const delay=Math.min(30000,1500*Math.pow(2,Math.min(5,attempt++)));
+ const text=navigator.onLine===false?'Sem rede. Vou tentar novamente.':'Reconectando… Mantenha o relógio aberto.';
+ if(remote){
+ $('status').textContent=[text,uncertain].filter(Boolean).join('\n');
+ feedback(text+' Lista temporariamente desatualizada.')
+ }else $('net').textContent=text;
+ retryTimer=setTimeout(connect,delay)
 }
 function connect(){
- let opt={secure:true,debug:0};
- peer=remote?new Peer(opt):new Peer('rel-'+cred.slice(0,32),opt);
- peer.on('open',()=>{
- if(remote)link(peer.connect('rel-'+cred.slice(0,32),{serialization:'json',reliable:true}),true);
- else $('net').textContent='Disponível · mantenha a tela ligada.'
+ if(!cred)return;
+ disconnect();
+ if(navigator.onLine===false){lost();return}
+ const gen=round;
+ const fail=()=>{if(gen===round)lost()};
+ watchdog=setTimeout(fail,21000);
+ try{
+ const opt={secure:true,debug:0};
+ const p=peer=remote?new Peer(opt):new Peer('rel-'+cred.slice(0,32),opt);
+ p.on('open',()=>{
+ if(gen!==round)return;
+ if(remote){
+ try{link(p.connect('rel-'+cred.slice(0,32),{serialization:'json',reliable:true}),true,gen)}catch(e){fail()}
+ }else{
+ clearTimeout(watchdog);attempt=0;
+ $('net').textContent='Disponível · mantenha a tela ligada.'
+ }
  });
- peer.on('connection',c=>remote?c.close():link(c,false));
- peer.on('error',e=>{
- if(remote)lost();else $('net').textContent='Sem conexão. Verifique a rede e deixe só uma aba do relógio aberta.'
+ p.on('connection',c=>remote||gen!==round?c.close():link(c,false,gen));
+ p.on('error',e=>{
+ if(!remote&&['webrtc','peer-unavailable','negotiation-failed'].includes(e.type)&&p.open)return;
+ fail()
  });
- peer.on('disconnected',()=>{if(!remote&&cred&&!peer.destroyed)setTimeout(()=>{if(cred&&peer.disconnected&&!peer.destroyed)peer.reconnect()},4000)})
+ p.on('disconnected',fail);p.on('close',fail)
+ }catch(e){fail()}
 }
+function probe(){
+ if(!cred||document.hidden)return;
+ if(!peer||peer.destroyed||peer.disconnected){connect();return}
+ if(!remote||!ready||busy||sending)return;
+ if(Date.now()-seen>18000){lost();return}
+ const gen=round;
+ channel({op:'status'}).catch(()=>{if(gen===round)lost()})
+}
+function resume(){
+ if(document.hidden||!cred)return;
+ if(!ready&&remote&&!busy&&!sending&&!peer){attempt=0;connect()}
+ else probe()
+}
+function submitRequest(data){
+ const gen=round;
+ clearTimeout(deadline);
+ deadline=setTimeout(()=>{if(gen===round&&(busy||sending))lost()},10000);
+ lockActions();
+ channel(data).catch(()=>{if(gen===round)lost()})
+}
+window.addEventListener('offline',()=>{if(cred)lost()});
+window.addEventListener('online',resume);
+window.addEventListener('pageshow',resume);
+document.addEventListener('visibilitychange',resume);
+setInterval(probe,5500);
 function showCode(){
  let qr=qrcode(0,'M');qr.addData(location.origin+location.pathname+'#controle='+cred);qr.make();
  $('qr').innerHTML=qr.createImgTag(4,4);$('qr').firstChild.removeAttribute('height');
@@ -2857,42 +2934,63 @@ $('start').onclick=()=>{
 };
 $('off').onclick=()=>{localStorage.removeItem(keyStore);cred=null;if(peer)peer.destroy();location.reload()};
 $('pair').ontoggle=()=>{if(!$('pair').open)$('qr').textContent=''};
-$('retry').onclick=()=>location.reload();
+$('retry').onclick=()=>{if(cred&&!sending&&!busy){draft=weekDraft=false;attempt=0;$('status').textContent='Relendo…';connect()}};
 $('forget').onclick=()=>{localStorage.removeItem(remoteStore);location.replace(location.pathname)};
+let suggested=params.get('amanha'),initialized=false;
 function render(m){
- if(m.error){if(sending){sending=false;feedback('Não salvo. Confira a agenda.');return}busy=false;$('form').disabled=false;$('status').textContent='Não salvo. Confira horas e dias.';return}
- notes=m.state.notes;drawList();
- if(m.op&&m.op.startsWith('note-')){confirmed(m.op);return}
- let {a,x,ring,sound}=m.state;
- if(m.init&&params.has('lembrete'))feedback('Conectado. Confira a data e toque em Agendar.');if(m.init||m.ack){
- busy=false;$('form').disabled=false;
+ if(m.ack||m.error){clearTimeout(deadline);busy=sending=false;uncertain=''}
+ lockActions();
+ if(m.error){feedback('Alteração recusada. Confira os dados.');$('status').textContent='Não salvo. Confira horas e dias.';return}
+ notes=m.state.notes;drawList();lockActions();
+ if(m.init)feedback(uncertain||'Conectado · agenda atualizada.');
+ if(m.op&&m.op.startsWith('note-'))confirmed(m.op);
+ const {a,x,ring,sound}=m.state;
+ if((m.init&&!weekDraft)||m.op==='save'){
  $('from').value=a.hora||'07:00';$('until').value=a.hora?a.fim:'08:00';$('station').value=a.radio;$('enabled').checked=a.ativo;
  ORDEM.forEach(i=>$('r'+i).setAttribute('aria-pressed',String(a.dias[i])));
- let v=params.get('amanha');
- if(m.init&&validTime(v)){
- $('from').value=v;let min=Number(v.slice(0,2))*60+Number(v.slice(3))+60;
- $('until').value=pad(Math.floor(min/60)%24)+':'+pad(min%60);
- $('once').textContent='Confirmar amanhã às '+v;history.replaceState(null,'',location.pathname+'#controle')
- }else $('once').textContent='Adicionar só amanhã';
+ weekDraft=false
  }
+ if(m.init&&validTime(suggested)){
+ $('extraFrom').value=suggested;
+ $('extraUntil').value=pad((Number(suggested.slice(0,2))+1)%24)+suggested.slice(2);
+ $('extraStation').value=x?x.radio:a.radio;
+ draft=true;suggested=null;history.replaceState(null,'',location.pathname+'#controle')
+ }else if(m.op==='once'||m.op==='cancel'||(!draft&&(!initialized||m.init))){
+ const source=x||a;
+ $('extraFrom').value=source.hora||'07:00';$('extraUntil').value=source.hora?source.fim:'08:00';
+ $('extraStation').value=source.radio;draft=false
+ }
+ initialized=true;
  $('cancel').hidden=!x;
- $('status').textContent=(m.ack?'Confirmado pelo relógio':'Conectado')+(ring?' · tocando':'')+'\nSemanal '+(a.ativo?a.hora+' · '+RADIOS[a.radio].nome:'desligado')+(x?'\nExtra '+x.date+' às '+x.hora:'')+(!sound?'\nToque na tela do relógio para liberar o áudio.':'')
+ $('once').textContent=x?'Substituir por amanhã':'Adicionar só amanhã';
+ $('savedExtra').textContent=x?'Único · '+x.date.split('-').reverse().join('/')+' às '+x.hora+(x.fim?' até '+x.fim:'')+' · '+RADIOS[x.radio].nome:'Nenhum alarme único';
+ $('weeklyLabel').textContent='Semanal · '+(a.ativo?a.hora+' · '+RADIOS[a.radio].nome:'desligado');
+ $('status').textContent=[(m.ack?'Confirmado pelo relógio':'Conectado')+(ring?' · tocando':''),uncertain,!sound?'Toque na tela do relógio para liberar o áudio.':''].filter(Boolean).join('\n')
 }
 function command(op){
- if(!ready||busy)return;
- busy=true;$('form').disabled=true;$('status').textContent='Aguardando confirmação…';
- channel({op,a:{hora:$('from').value,fim:$('until').value,ativo:$('enabled').checked,radio:+$('station').value,dias:NOMES.map((_,i)=>$('r'+i).getAttribute('aria-pressed')==='true')}}).catch(lost);
- setTimeout(()=>{if(busy)lost()},8000)
+ if(!ready||busy||sending)return;
+ const one=op==='once';
+ const a={hora:$(one?'extraFrom':'from').value,fim:$(one?'extraUntil':'until').value,ativo:$('enabled').checked,radio:+$(one?'extraStation':'station').value,dias:NOMES.map((_,i)=>one||$('r'+i).getAttribute('aria-pressed')==='true')};
+ if(one||op==='save'){
+ if(!validTime(a.hora)||a.fim===a.hora||!a.dias.some(Boolean)){$('status').textContent='Confira os horários e os dias selecionados.';return}
+ }
+ if(op==='cancel'&&!confirm('Cancelar o alarme único salvo?'))return;
+ busy=true;$('status').textContent='Aguardando confirmação…';
+ submitRequest({op,a})
 }
 if(remote){
  $('control').hidden=false;document.title='Controle do relógio';
- RADIOS.forEach((r,i)=>$('station').add(new Option(r.nome,i)));
+ RADIOS.forEach((r,i)=>{for(const id of ['station','extraStation'])$(id).add(new Option(r.nome,i))});
+ for(const id of ['extraFrom','extraUntil','extraStation'])$(id).oninput=()=>{draft=true};
+ $('weekly').oninput=()=>{weekDraft=true};
+ $('days').onclick=()=>{weekDraft=true};
  ORDEM.forEach(i=>{let b=document.createElement('button');b.id='r'+i;b.textContent=NOMES[i];b.onclick=()=>b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'));$('days').append(b)});
  ['save','once','stop','sleep','cancel'].forEach(op=>$(op).onclick=()=>command(op));
- if(!cred)$('status').textContent='Leia o QR do relógio primeiro.';
- else{seen=Date.now();connect();setInterval(()=>{if(Date.now()-seen>16000)lost();else if(ready&&!busy)channel({op:'status'}).catch(lost)},6000)}
+ if(!cred){lockActions();$('status').textContent='Leia o QR do relógio primeiro.'}
+ else{lockActions();connect()}
 }else if(cred){$('off').hidden=false;$('start').textContent='Mostrar QR';connect()}
 
+window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#amanha=')||location.hash.startsWith('#lembrete=')||location.hash.startsWith('#controle='))location.reload()});
 if(!remote){
 carregar(); painel();
 // ---------------------------------
